@@ -1,0 +1,81 @@
+@(activeOrders: Seq[models.OrderWithItemsAndCashier], user: models.User)
+
+@main("ACTIVE ORDERS", Some(user)) {
+<div class="orders-page">
+  <div class="page-header">
+    <h2>[ACTIVE ORDERS]</h2>
+    <a href="@routes.CashierController.dashboard" class="btn-secondary">
+      <span class="btn-bracket">[</span> NEW ORDER <span class="btn-bracket">]</span>
+    </a>
+  </div>
+
+  @if(activeOrders.isEmpty) {
+    <div class="empty-state">
+      <p class="empty-icon">&#9744;</p>
+      <p>No active orders. Create one from the cashier dashboard.</p>
+    </div>
+  } else {
+    <div class="orders-grid">
+      @activeOrders.map { owic =>
+        <div class="order-card" id="order-@owic.order.id.get">
+          <div class="order-card-header">
+            <span class="order-id">[ORDER #@owic.order.id.get]</span>
+            <span class="order-status status-active">ACTIVE</span>
+          </div>
+          <div class="order-meta">
+            <span>Cashier: @owic.cashierName</span>
+            @owic.order.tableNumber.map { t => <span>Table #@t</span> }.getOrElse { <span>Counter</span> }
+            <span>@owic.order.createdAt.toLocalDateTime.toLocalTime.toString.take(5)</span>
+          </div>
+          <div class="order-items-list">
+            @owic.items.map { iwm =>
+              <div class="order-item-row @if(iwm.orderItem.prepared){item-prepared}">
+                <span class="oi-qty">@iwm.orderItem.quantity&times;</span>
+                <span class="oi-name">@iwm.menuItem.name</span>
+                <span class="oi-price">$@("%.2f".format(iwm.menuItem.priceCents * iwm.orderItem.quantity / 100.0))</span>
+                @if(iwm.orderItem.prepared){ <span class="oi-check">&#10004;</span> }
+              </div>
+            }
+          </div>
+          <div class="order-card-actions">
+            <button class="btn-secondary btn-sm" onclick="closeOrder(@owic.order.id.get)">
+              [CLOSE]
+            </button>
+            <button class="btn-danger btn-sm" onclick="cancelOrder(@owic.order.id.get)">
+              [CANCEL]
+            </button>
+          </div>
+        </div>
+      }
+    </div>
+  }
+</div>
+
+<script>
+  function closeOrder(id) {
+    if (!confirm('Close order #' + id + '?')) return;
+    fetch('/api/orders/' + id + '/close', { method: 'POST', headers: { 'Accept': 'application/json' } })
+      .then(function(r) { return r.json(); })
+      .then(function(d) {
+        if (d.status === 'closed') {
+          var card = document.getElementById('order-' + id);
+          if (card) card.style.opacity = '0.3';
+          setTimeout(function() { location.reload(); }, 800);
+        }
+      });
+  }
+
+  function cancelOrder(id) {
+    if (!confirm('Cancel order #' + id + '? This cannot be undone.')) return;
+    fetch('/api/orders/' + id + '/cancel', { method: 'POST', headers: { 'Accept': 'application/json' } })
+      .then(function(r) { return r.json(); })
+      .then(function(d) {
+        if (d.status === 'cancelled') {
+          var card = document.getElementById('order-' + id);
+          if (card) card.style.opacity = '0.3';
+          setTimeout(function() { location.reload(); }, 800);
+        }
+      });
+  }
+</script>
+}

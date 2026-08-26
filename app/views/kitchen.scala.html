@@ -1,0 +1,190 @@
+@(tickets: Seq[models.KitchenTicket], user: models.User)
+
+@main("KITCHEN DISPLAY", Some(user)) {
+<div class="kitchen-page">
+  <div class="page-header">
+    <h2>[KITCHEN TICKETS]</h2>
+    <div class="kitchen-stats">
+      <span class="stat-badge" id="ticketCount">@tickets.size TICKETS</span>
+      <span class="stat-badge stat-live" id="liveIndicator">&#9679; LIVE</span>
+    </div>
+  </div>
+
+  @if(tickets.isEmpty) {
+    <div class="empty-state" id="emptyState">
+      <p class="empty-icon">&#9744;</p>
+      <p>All clear! No pending tickets.</p>
+    </div>
+    <div class="kitchen-grid" id="kitchenGrid" style="display:none"></div>
+  } else {
+    <div class="kitchen-grid" id="kitchenGrid">
+      @tickets.map { ticket =>
+        <div class="kitchen-ticket" id="ticket-@ticket.orderId" data-order="@ticket.orderId">
+          <div class="ticket-header">
+            <span class="ticket-id">[ORDER #@ticket.orderId]</span>
+            <span class="ticket-time">@{
+              val mins = (System.currentTimeMillis() - ticket.orderCreated.getTime) / 60000
+              if (mins < 1) "just now"
+              else if (mins == 1) "1m ago"
+              else s"${mins}m ago"
+            }</span>
+            @ticket.tableNumber.map { t =>
+              <span class="ticket-table">TABLE #@t</span>
+            }.getOrElse {
+              <span class="ticket-table">COUNTER</span>
+            }
+          </div>
+          <div class="ticket-items">
+            @ticket.items.map { item =>
+              <div class="ticket-item @if(item.prepared){item-done}" id="item-@item.orderItemId">
+                <span class="ti-qty">@item.quantity&times;</span>
+                <span class="ti-name">@item.itemName</span>
+                @item.notes.map { n =>
+                  <span class="ti-notes">[@n]</span>
+                }
+                <button class="btn-prepared"
+                        onclick="markPrepared(@item.orderItemId, @ticket.orderId)"
+                        @if(item.prepared){disabled}>
+                  @if(item.prepared){✔ DONE}else{[DONE]}
+                </button>
+              </div>
+            }
+          </div>
+        </div>
+      }
+    </div>
+  }
+</div>
+
+<script>
+  function markPrepared(itemId, orderId) {
+    var btn = event.target;
+    btn.disabled = true;
+    btn.textContent = '...';
+
+    fetch('/api/kitchen/items/' + itemId + '/prepared', {
+      method: 'POST',
+      headers: { 'Accept': 'application/json' }
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(d) {
+      if (d.status === 'prepared') {
+        var itemEl = document.getElementById('item-' + itemId);
+        if (itemEl) {
+          itemEl.classList.add('item-done');
+          btn.textContent = '✔ DONE';
+        }
+        var ticketEl = document.getElementById('ticket-' + orderId);
+        if (ticketEl) {
+          var remaining = ticketEl.querySelectorAll('.ticket-item:not(.item-done)');
+          if (remaining.length === 0) {
+            ticketEl.style.opacity = '0.3';
+            setTimeout(function() {
+              ticketEl.style.display = 'none';
+              updateTicketCount();
+            }, 2000);
+          }
+        }
+      }
+    })
+    .catch(function() {
+      btn.disabled = false;
+      btn.textContent = '[DONE]';
+    });
+  }
+
+  function updateTicketCount() {
+    var all = document.querySelectorAll('.kitchen-ticket');
+    var visible = 0;
+    all.forEach(function(el) { if (el.style.display !== 'none') visible++; });
+    document.getElementById('ticketCount').textContent = visible + ' TICKETS';
+  }
+
+  // WebSocket for live kitchen updates
+  (function() {
+    var protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    var wsUrl = protocol + '//' + window.location.host + '/ws/kitchen';
+    var ws = null;
+    var reconnectTimer = null;
+
+    function connect() {
+      try {
+        ws = new WebSocket(wsUrl);
+        ws.onopen = function() {
+          var ind = document.getElementById('liveIndicator');
+          if (ind) ind.style.color = '#4caf7c';
+        };
+        ws.onmessage = function(event) {
+          try {
+            var data = JSON.parse(event.data);
+            if (data.type === 'new_order') {
+              addTicketCard(data);
+            }
+          } catch(e) {}
+        };
+        ws.onclose = function() {
+          var ind = document.getElementById('liveIndicator');
+          if (ind) ind.style.color = '#c9302d';
+          reconnectTimer = setTimeout(connect, 3000);
+        };
+        ws.onerror = function() {
+          ws.close();
+        };
+      } catch(e) {
+        reconnectTimer = setTimeout(connect, 5000);
+      }
+    }
+
+    function addTicketCard(data) {
+      var empty = document.getElementById('emptyState');
+      if (empty) empty.style.display = 'none';
+      var grid = document.getElementById('kitchenGrid');
+      if (!grid) { location.reload(); return; }
+      grid.style.display = '';
+
+      var itemsHtml = '';
+      (data.items || []).forEach(function(item) {
+        itemsHtml += '<div class="ticket-item">' +
+          '<span class="ti-qty">' + item.qty + '&times;</span>' +
+          '<span class="ti-name">' + escapeHtml(item.name) + '</span>' +
+          (item.notes ? '<span class="ti-notes">[' + escapeHtml(item.notes) + ']</span>' : '') +
+          '<button class="btn-prepared" disabled>[DONE]</button>' +
+          '</div>';
+      });
+
+      var card = document.createElement('div');
+      card.className = 'kitchen-ticket';
+      card.id = 'ticket-' + data.orderId;
+      card.innerHTML =
+        '<div class="ticket-header">' +
+          '<span class="ticket-id">[ORDER #' + data.orderId + ']</span>' +
+          '<span class="ticket-time">just now</span>' +
+          (data.table ? '<span class="ticket-table">TABLE #' + data.table + '</span>' : '<span class="ticket-table">COUNTER</span>') +
+        '</div>' +
+        '<div class="ticket-items">' + itemsHtml + '</div>';
+      grid.insertBefore(card, grid.firstChild);
+      updateTicketCount();
+    }
+
+    function escapeHtml(str) {
+      var div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+
+    connect();
+  })();
+
+  // Polling fallback every 30s
+  setInterval(function() {
+    fetch('/api/kitchen/tickets', { headers: { 'Accept': 'application/json' } })
+      .then(function(r) { return r.json(); })
+      .then(function(tickets) {
+        if (!tickets || tickets.length === 0) {
+          var grid = document.getElementById('kitchenGrid');
+          if (grid && grid.children.length === 0) location.reload();
+        }
+      });
+  }, 30000);
+</script>
+}

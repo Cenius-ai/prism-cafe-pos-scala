@@ -1,0 +1,80 @@
+@(title: String, user: Option[models.User] = None)(content: Html)
+
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>@title | PRISM</title>
+  <link rel="stylesheet" href="@routes.Assets.at("styles/main.css")">
+  <script>
+    // Apply saved theme immediately to prevent FOUC
+    (function(){try{var t=localStorage.getItem('prism-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}})();
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-brand">
+      <span class="brand-bracket">[</span>
+      <a href="/" class="brand-link">PRISM</a>
+      <span class="brand-bracket">]</span>
+      <span class="brand-subtitle">CAFE POS v1.0</span>
+    </div>
+
+    <nav class="topbar-nav" role="navigation" aria-label="Main navigation">
+      @user.map { u =>
+        @if(u.role == "cashier" || u.role == "admin") {
+          <a href="@routes.CashierController.dashboard" class="nav-link">
+            <span class="nav-icon">&#9632;</span> NEW ORDER
+          </a>
+          <a href="@routes.OrdersController.listActive" class="nav-link">
+            <span class="nav-icon">&#9776;</span> ORDERS
+          </a>
+        }
+        @if(u.role == "kitchen" || u.role == "admin") {
+          <a href="@routes.KitchenController.display" class="nav-link">
+            <span class="nav-icon">&#9881;</span> KITCHEN
+          </a>
+        }
+        @if(u.role == "admin") {
+          <a href="@routes.MenuAdminController.list" class="nav-link">
+            <span class="nav-icon">&#9874;</span> MENU
+          </a>
+          <a href="@routes.UserAdminController.listUsers" class="nav-link">
+            <span class="nav-icon">&#9776;</span> USERS
+          </a>
+          <a href="@routes.ReportController.report" class="nav-link">
+            <span class="nav-icon">&#9733;</span> REPORT
+          </a>
+        }
+      }
+    </nav>
+
+    <div class="topbar-actions">
+      @user.map { u =>
+        <span class="user-role-badge role-@u.role">@u.role</span>
+        <span class="user-name">@u.username</span>
+        <a href="@routes.AuthController.logout" class="btn-logout">[LOGOUT]</a>
+      }.getOrElse {
+        <a href="@routes.AuthController.loginPage" class="btn-logout">[LOGIN]</a>
+      }
+      <button class="theme-toggle" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark mode">
+        <span class="theme-icon-light">&#9788;</span>
+        <span class="theme-icon-dark">&#9790;</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="main-content">
+    @content
+  </main>
+
+  <footer class="footer-bar">
+    <span>SYS::NORMAL</span>
+    <span class="footer-pulse">&#9679; LIVE</span>
+    <span>PRISM v1.0</span>
+  </footer>
+
+  <script src="@routes.Assets.at("js/theme-toggle.js")"></script>
+</body>
+</html>

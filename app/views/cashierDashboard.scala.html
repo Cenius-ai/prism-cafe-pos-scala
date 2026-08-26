@@ -1,0 +1,220 @@
+@(categories: Seq[models.MenuCategoryWithItems], user: models.User)
+
+@main("NEW ORDER", Some(user)) {
+<div class="cashier-layout">
+  <div class="cashier-menu-panel">
+    <div class="panel-header">
+      <h2>[MENU SELECT]</h2>
+      <div class="menu-search">
+        <input type="text" id="menuSearch" class="form-input" placeholder="Search items...">
+      </div>
+    </div>
+
+    <div class="menu-categories" id="menuCategories">
+      @categories.map { cat =>
+        <div class="menu-category-section" data-category="@cat.category.name.toLowerCase">
+          <h3 class="category-title">&#9656; @cat.category.name</h3>
+          <div class="menu-items-grid">
+            @cat.items.map { item =>
+              <button class="menu-item-card"
+                      data-id="@item.id.get"
+                      data-name="@item.name"
+                      data-price="@item.priceCents"
+                      onclick="addToCart(@item.id.get, '@item.name.replace("'", "\\'")', @item.priceCents)">
+                <span class="item-name">@item.name</span>
+                <span class="item-price">$@("%.2f".format(item.priceCents / 100.0))</span>
+                @if(item.description.nonEmpty) {
+                  <span class="item-desc">@item.description.take(40)@if(item.description.length > 40){...}</span>
+                }
+              </button>
+            }
+          </div>
+        </div>
+      }
+    </div>
+  </div>
+
+  <div class="cashier-cart-panel">
+    <div class="panel-header">
+      <h2>[CURRENT TICKET]</h2>
+      <div class="table-select">
+        <label for="tableNumber" class="form-label">TABLE</label>
+        <select id="tableNumber" class="form-select">
+          <option value="">Counter</option>
+          @for(i <- 1 to 12) {
+            <option value="@i">#@i</option>
+          }
+        </select>
+      </div>
+    </div>
+
+    <div class="cart-items" id="cartItems">
+      <div class="cart-empty">
+        <p class="empty-icon">&#9744;</p>
+        <p>Select items from the menu to build an order</p>
+      </div>
+    </div>
+
+    <div class="cart-footer">
+      <div class="cart-total">
+        <span class="total-label">[TOTAL]</span>
+        <span class="total-value" id="cartTotal">$0.00</span>
+        <span class="total-count" id="cartCount">0 items</span>
+      </div>
+      <div class="cart-actions">
+        <button class="btn-secondary" onclick="clearCart()">
+          <span class="btn-bracket">[</span> CLEAR <span class="btn-bracket">]</span>
+        </button>
+        <button class="btn-primary" id="placeOrderBtn" onclick="placeOrder()" disabled>
+          <span class="btn-bracket">[</span> PLACE ORDER <span class="btn-bracket">]</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  var cart = [];
+
+  function addToCart(id, name, price) {
+    var existing = cart.find(function(item) { return item.id === id; });
+    if (existing) {
+      existing.qty++;
+    } else {
+      cart.push({ id: id, name: name, price: price, qty: 1, notes: '' });
+    }
+    renderCart();
+  }
+
+  function removeFromCart(index) {
+    cart.splice(index, 1);
+    renderCart();
+  }
+
+  function updateQty(index, delta) {
+    cart[index].qty += delta;
+    if (cart[index].qty <= 0) {
+      cart.splice(index, 1);
+    }
+    renderCart();
+  }
+
+  function updateNotes(index, notes) {
+    cart[index].notes = notes;
+  }
+
+  function clearCart() {
+    cart = [];
+    renderCart();
+  }
+
+  function renderCart() {
+    var container = document.getElementById('cartItems');
+    var totalEl = document.getElementById('cartTotal');
+    var countEl = document.getElementById('cartCount');
+    var placeBtn = document.getElementById('placeOrderBtn');
+
+    if (cart.length === 0) {
+      container.innerHTML = '<div class="cart-empty"><p class="empty-icon">&#9744;</p><p>Select items from the menu to build an order</p></div>';
+      placeBtn.disabled = true;
+      totalEl.textContent = '$0.00';
+      countEl.textContent = '0 items';
+      return;
+    }
+
+    var total = 0;
+    var count = 0;
+    var html = '';
+    cart.forEach(function(item, i) {
+      var lineTotal = item.price * item.qty;
+      total += lineTotal;
+      count += item.qty;
+      html += '<div class="cart-item">' +
+        '<div class="cart-item-info">' +
+        '<span class="cart-item-name">' + escapeHtml(item.name) + '</span>' +
+        '<span class="cart-item-price">$' + (item.price / 100).toFixed(2) + ' ea</span>' +
+        '</div>' +
+        '<div class="cart-item-controls">' +
+        '<button class="qty-btn" onclick="updateQty(' + i + ', -1)" aria-label="Decrease">-</button>' +
+        '<span class="qty-value">' + item.qty + '</span>' +
+        '<button class="qty-btn" onclick="updateQty(' + i + ', 1)" aria-label="Increase">+</button>' +
+        '<span class="cart-line-total">$' + (lineTotal / 100).toFixed(2) + '</span>' +
+        '<button class="btn-remove" onclick="removeFromCart(' + i + ')" aria-label="Remove">&#10005;</button>' +
+        '</div>' +
+        '<input type="text" class="cart-item-notes" placeholder="Notes..." value="' + escapeHtml(item.notes) + '" onchange="updateNotes(' + i + ', this.value)">' +
+        '</div>';
+    });
+
+    container.innerHTML = html;
+    totalEl.textContent = '$' + (total / 100).toFixed(2);
+    countEl.textContent = count + ' item' + (count !== 1 ? 's' : '');
+    placeBtn.disabled = false;
+  }
+
+  function escapeHtml(str) {
+    var div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  function placeOrder() {
+    if (cart.length === 0) return;
+
+    var tableEl = document.getElementById('tableNumber');
+    var tableNumber = tableEl.value || null;
+    var items = cart.map(function(item) {
+      return { id: item.id, qty: item.qty, notes: item.notes || null };
+    });
+
+    var formData = new FormData();
+    formData.append('tableNumber', tableNumber || '');
+    formData.append('items', JSON.stringify(items));
+
+    var btn = document.getElementById('placeOrderBtn');
+    btn.disabled = true;
+    btn.textContent = '[ PLACING... ]';
+
+    fetch('@routes.CashierController.placeOrder', {
+      method: 'POST',
+      body: formData,
+      headers: { 'Accept': 'application/json' }
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+      if (data.orderId) {
+        cart = [];
+        renderCart();
+        btn.textContent = '[ ORDER #' + data.orderId + ' PLACED ]';
+        setTimeout(function() {
+          btn.textContent = '[ PLACE ORDER ]';
+          btn.disabled = true;
+        }, 2000);
+      } else {
+        alert('Error: ' + (data.error || 'Unknown error'));
+        btn.disabled = false;
+        btn.textContent = '[ PLACE ORDER ]';
+      }
+    })
+    .catch(function(err) {
+      alert('Network error: ' + err.message);
+      btn.disabled = false;
+      btn.textContent = '[ PLACE ORDER ]';
+    });
+  }
+
+  // Search
+  document.getElementById('menuSearch').addEventListener('input', function(e) {
+    var q = e.target.value.toLowerCase();
+    document.querySelectorAll('.menu-category-section').forEach(function(section) {
+      var visible = false;
+      section.querySelectorAll('.menu-item-card').forEach(function(card) {
+        var name = (card.dataset.name || '').toLowerCase();
+        var show = name.includes(q);
+        card.style.display = show ? '' : 'none';
+        if (show) visible = true;
+      });
+      section.style.display = visible ? '' : 'none';
+    });
+  });
+</script>
+}

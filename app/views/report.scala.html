@@ -1,0 +1,64 @@
+@(sales: Seq[services.DailySales], user: models.User)
+
+@defining(sales.map(_.totalCents).foldLeft(0L)(_ + _)) { grandTotal =>
+@defining(sales.map(_.orderCount).foldLeft(0)(_ + _)) { totalOrders =>
+
+@main("SALES REPORT", Some(user)) {
+<div class="admin-page">
+  <div class="page-header">
+    <h2>[DAILY SALES REPORT]</h2>
+    <span class="report-range">Last 30 days</span>
+  </div>
+
+  <div class="report-summary">
+      <div class="summary-card">
+        <span class="summary-label">[TOTAL REVENUE]</span>
+        <span class="summary-value">$@("%.2f".format(grandTotal / 100.0))</span>
+      </div>
+      <div class="summary-card">
+        <span class="summary-label">[TOTAL ORDERS]</span>
+        <span class="summary-value">@totalOrders</span>
+      </div>
+      <div class="summary-card">
+        <span class="summary-label">[ACTIVE DAYS]</span>
+        <span class="summary-value">@sales.size</span>
+      </div>
+  </div>
+
+  @if(sales.isEmpty) {
+    <div class="empty-state">
+      <p class="empty-icon">&#9744;</p>
+      <p>No closed orders in the last 30 days.</p>
+    </div>
+  } else {
+    <div class="report-table-wrap">
+      <table class="admin-table">
+        <thead>
+          <tr>
+            <th>DATE</th>
+            <th>ORDERS</th>
+            <th>REVENUE</th>
+            <th>AVG ORDER</th>
+          </tr>
+        </thead>
+        <tbody>
+          @sales.map { day =>
+            <tr>
+              <td>@day.day</td>
+              <td>@day.orderCount</td>
+              <td class="td-price">$@("%.2f".format(day.totalCents / 100.0))</td>
+              <td class="td-price">
+                @if(day.orderCount > 0) {
+                  $@("%.2f".format(day.totalCents / day.orderCount / 100.0))
+                } else { - }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</div>
+}
+
+}}

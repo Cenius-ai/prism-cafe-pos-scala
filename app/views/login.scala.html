@@ -1,0 +1,83 @@
+@(form: play.api.data.Form[(String, String)])(implicit request: play.api.mvc.RequestHeader)
+
+@main("LOGIN", None) {
+<div class="login-container">
+  <div class="login-card">
+    <div class="login-header">
+      <h1 class="login-title">
+        <span class="bracket">[</span> PRISM <span class="bracket">]</span>
+      </h1>
+      <p class="login-subtitle">Cafe POS Terminal</p>
+    </div>
+
+    <div class="demo-hint">
+      <span class="hint-marker">&#9679;</span>
+      Demo: <strong>cenius@@cenius.ai</strong> / <strong>cenius</strong>
+    </div>
+
+    @form.globalError.map { error =>
+      <div class="alert alert-error">
+        <span class="alert-icon">&#9888;</span>
+        @error.message
+      </div>
+    }
+
+    @request.flash.get("error").map { msg =>
+      <div class="alert alert-error">
+        <span class="alert-icon">&#9888;</span>
+        @msg
+      </div>
+    }
+
+    @request.flash.get("info").map { msg =>
+      <div class="alert alert-info">
+        <span class="alert-icon">&#9432;</span>
+        @msg
+      </div>
+    }
+
+    @request.flash.get("success").map { msg =>
+      <div class="alert alert-success">
+        <span class="alert-icon">&#10004;</span>
+        @msg
+      </div>
+    }
+
+    <form method="post" action="@routes.AuthController.login" class="login-form">
+      <div class="form-group">
+        <label for="email" class="form-label">[IDENT]</label>
+        <input type="text" id="email" name="email"
+               value="@form("email").value.getOrElse("")"
+               class="form-input" placeholder="email or username"
+               autocomplete="username" autofocus>
+      </div>
+
+      <div class="form-group">
+        <label for="password" class="form-label">[AUTH]</label>
+        <input type="password" id="password" name="password"
+               class="form-input" placeholder="password"
+               autocomplete="current-password">
+      </div>
+
+      <button type="submit" class="btn-primary btn-full">
+        <span class="btn-bracket">[</span> AUTHENTICATE <span class="btn-bracket">]</span>
+      </button>
+    </form>
+
+    <div class="login-roles">
+      <p class="roles-header">Seeded Demo Accounts:</p>
+      <table class="roles-table">
+        <thead>
+          <tr><th>ROLE</th><th>EMAIL</th><th>PASSWORD</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><span class="role-badge role-admin">admin</span></td><td>cenius@@cenius.ai</td><td>cenius</td></tr>
+          <tr><td><span class="role-badge role-cashier">cashier</span></td><td>maria@@prism.cafe</td><td>cashier</td></tr>
+          <tr><td><span class="role-badge role-kitchen">kitchen</span></td><td>chef@@prism.cafe</td><td>kitchen</td></tr>
+          <tr><td><span class="role-badge role-admin">admin</span></td><td>admin@@prism.cafe</td><td>admin</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+}

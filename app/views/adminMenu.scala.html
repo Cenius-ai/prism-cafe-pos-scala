@@ -1,0 +1,178 @@
+@(categories: Seq[models.MenuCategoryWithItems], user: models.User)(implicit request: play.api.mvc.RequestHeader)
+
+@main("MENU MANAGEMENT", Some(user)) {
+<div class="admin-page">
+  <div class="page-header">
+    <h2>[MENU MANAGEMENT]</h2>
+    <button class="btn-primary" onclick="showAddCategory()">
+      <span class="btn-bracket">[</span> + CATEGORY <span class="btn-bracket">]</span>
+    </button>
+  </div>
+
+  @request.flash.get("success").map { msg =>
+    <div class="alert alert-success"><span class="alert-icon">&#10004;</span> @msg</div>
+  }
+  @request.flash.get("error").map { msg =>
+    <div class="alert alert-error"><span class="alert-icon">&#9888;</span> @msg</div>
+  }
+
+  @categories.map { cat =>
+    <div class="admin-section">
+      <div class="admin-section-header">
+        <h3>&#9656; @cat.category.name</h3>
+        <div class="admin-section-actions">
+          <form method="post" action="@routes.MenuAdminController.deleteCategory(cat.category.id.get)" style="display:inline" onsubmit="return confirm('Delete category @cat.category.name and all its items?')">
+            <button class="btn-danger btn-sm">[DEL]</button>
+          </form>
+          <button class="btn-secondary btn-sm" onclick="showAddItem(@cat.category.id.get, '@cat.category.name')">
+            [+ ITEM]
+          </button>
+        </div>
+      </div>
+      <div class="admin-items-table-wrap">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>NAME</th>
+              <th>PRICE</th>
+              <th>ACTIVE</th>
+              <th>ACTIONS</th>
+            </tr>
+          </thead>
+          <tbody>
+            @cat.items.map { item =>
+              <tr class="@if(!item.active){row-inactive}">
+                <td>
+                  <span class="item-name-display">@item.name</span>
+                  @if(item.description.nonEmpty) {
+                    <span class="item-desc-display">@item.description.take(60)</span>
+                  }
+                </td>
+                <td class="td-price">$@("%.2f".format(item.priceCents / 100.0))</td>
+                <td>
+                  @if(item.active) {
+                    <span class="badge-active">YES</span>
+                  } else {
+                    <span class="badge-inactive">NO</span>
+                  }
+                </td>
+                <td>
+                  <button class="btn-secondary btn-sm" onclick="showEditItem(@item.id.get, '@item.name.replace("'", "\\'")', '@item.description.replace("'", "\\'")', @item.priceCents, @item.categoryId, @item.active)">
+                    [EDIT]
+                  </button>
+                  <form method="post" action="@routes.MenuAdminController.deleteItem(item.id.get)" style="display:inline" onsubmit="return confirm('Delete @item.name?')">
+                    <button class="btn-danger btn-sm">[DEL]</button>
+                  </form>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  }
+
+  <!-- Add Category Modal -->
+  <div id="addCategoryModal" class="modal-overlay" style="display:none">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>[NEW CATEGORY]</h3>
+        <button class="modal-close" onclick="hideModal('addCategoryModal')">&times;</button>
+      </div>
+      <form method="post" action="@routes.MenuAdminController.createCategory">
+        <div class="form-group">
+          <label class="form-label">NAME</label>
+          <input type="text" name="name" class="form-input" required autofocus>
+        </div>
+        <button type="submit" class="btn-primary">[CREATE]</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add Item Modal -->
+  <div id="addItemModal" class="modal-overlay" style="display:none">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>[NEW ITEM]</h3>
+        <button class="modal-close" onclick="hideModal('addItemModal')">&times;</button>
+      </div>
+      <form method="post" action="@routes.MenuAdminController.createItem">
+        <div class="form-group">
+          <label class="form-label">NAME</label>
+          <input type="text" name="name" class="form-input" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">DESCRIPTION</label>
+          <input type="text" name="description" class="form-input">
+        </div>
+        <div class="form-group">
+          <label class="form-label">PRICE (cents)</label>
+          <input type="number" name="priceCents" class="form-input" min="0" required>
+        </div>
+        <input type="hidden" name="categoryId" id="addItemCategoryId">
+        <input type="hidden" name="imageUrl" value="">
+        <div class="form-group">
+          <label class="form-check">
+            <input type="checkbox" name="active" value="true" checked>
+            <span>ACTIVE</span>
+          </label>
+        </div>
+        <button type="submit" class="btn-primary">[CREATE]</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Edit Item Modal -->
+  <div id="editItemModal" class="modal-overlay" style="display:none">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>[EDIT ITEM]</h3>
+        <button class="modal-close" onclick="hideModal('editItemModal')">&times;</button>
+      </div>
+      <form method="post" id="editItemForm">
+        <div class="form-group">
+          <label class="form-label">NAME</label>
+          <input type="text" name="name" id="editItemName" class="form-input" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">DESCRIPTION</label>
+          <input type="text" name="description" id="editItemDesc" class="form-input">
+        </div>
+        <div class="form-group">
+          <label class="form-label">PRICE (cents)</label>
+          <input type="number" name="priceCents" id="editItemPrice" class="form-input" min="0" required>
+        </div>
+        <input type="hidden" name="categoryId" id="editItemCatId">
+        <input type="hidden" name="imageUrl" value="">
+        <div class="form-group">
+          <label class="form-check">
+            <input type="checkbox" name="active" id="editItemActive" value="true">
+            <span>ACTIVE</span>
+          </label>
+        </div>
+        <button type="submit" class="btn-primary">[UPDATE]</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+  function showModal(id) { document.getElementById(id).style.display = 'flex'; }
+  function hideModal(id) { document.getElementById(id).style.display = 'none'; }
+
+  function showAddCategory() { showModal('addCategoryModal'); }
+  function showAddItem(catId, catName) {
+    document.getElementById('addItemCategoryId').value = catId;
+    showModal('addItemModal');
+  }
+  function showEditItem(id, name, desc, price, catId, active) {
+    document.getElementById('editItemForm').action = '/admin/menu/items/' + id + '/update';
+    document.getElementById('editItemName').value = name;
+    document.getElementById('editItemDesc').value = desc;
+    document.getElementById('editItemPrice').value = price;
+    document.getElementById('editItemCatId').value = catId;
+    document.getElementById('editItemActive').checked = active;
+    showModal('editItemModal');
+  }
+</script>
+}

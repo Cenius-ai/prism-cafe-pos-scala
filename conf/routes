@@ -1,0 +1,45 @@
+# Home
+GET     /                           controllers.HomeController.index
+
+# Auth
+GET     /login                      controllers.AuthController.loginPage
+POST    /login                      controllers.AuthController.login
+GET     /logout                     controllers.AuthController.logout
+
+# Cashier
+GET     /cashier                    controllers.CashierController.dashboard
+POST    /cashier/place-order        controllers.CashierController.placeOrder
+
+# Orders
+GET     /cashier/orders             controllers.OrdersController.listActive
+GET     /api/orders/:id             controllers.OrdersController.viewOrder(id: Long)
+POST    /api/orders/:id/items       controllers.OrdersController.addItems(id: Long)
+POST    /api/orders/:id/close       controllers.OrdersController.closeOrder(id: Long)
+POST    /api/orders/:id/cancel      controllers.OrdersController.cancelOrder(id: Long)
+
+# Kitchen
+GET     /kitchen                    controllers.KitchenController.display
+GET     /api/kitchen/tickets        controllers.KitchenController.getTickets
+POST    /api/kitchen/items/:id/prepared controllers.KitchenController.markPrepared(id: Long)
+
+# Admin Menu
+GET     /admin/menu                 controllers.MenuAdminController.list
+POST    /admin/menu/categories      controllers.MenuAdminController.createCategory
+POST    /admin/menu/categories/:id/update  controllers.MenuAdminController.updateCategory(id: Long)
+POST    /admin/menu/categories/:id/delete  controllers.MenuAdminController.deleteCategory(id: Long)
+POST    /admin/menu/items           controllers.MenuAdminController.createItem
+POST    /admin/menu/items/:id/update       controllers.MenuAdminController.updateItem(id: Long)
+POST    /admin/menu/items/:id/delete       controllers.MenuAdminController.deleteItem(id: Long)
+
+# Admin Users
+GET     /admin/users                controllers.UserAdminController.listUsers
+POST    /admin/users                controllers.UserAdminController.createUser
+POST    /admin/users/:id/update     controllers.UserAdminController.updateUser(id: Long)
+POST    /admin/users/:id/delete     controllers.UserAdminController.deleteUser(id: Long)
+
+# Reports
+GET     /admin/report               controllers.ReportController.report
+
+# Static assets
+GET     /assets/*file               controllers.Assets.at(path="/public", file)
+GET     /ws/kitchen                 controllers.KitchenWebSocket.socket

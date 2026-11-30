@@ -37,7 +37,7 @@ _Local clone? See [Quick start](#quick-start) below. cenius.ai is the zero-setup
 
 ## Architecture
 
-No external services required: the entire restaurant monitoring dashboard runs from this Scala repo (100 files). Top-level layout: `app/`, `conf/`, `data/`, `project/`, `public/`. Run `./install.sh` once to install packages and populate demo data — the app is ready to use immediately after. See [`INSTALL.md`](INSTALL.md) for complete setup instructions.
+No external services required: the entire restaurant monitoring dashboard runs from this Scala repo (52 files). Top-level layout: `app/`, `conf/`, `data/`, `project/`, `public/`. Run `./install.sh` once to install packages and populate demo data — the app is ready to use immediately after. See [`INSTALL.md`](INSTALL.md) for complete setup instructions.
 
 ## Quick start
 
